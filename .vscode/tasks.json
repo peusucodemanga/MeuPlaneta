@@ -1,0 +1,39 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Bia: configurar",
+      "type": "process",
+      "command": "${workspaceFolder}/.tools/cmake/bin/cmake.exe",
+      "args": [
+        "--preset",
+        "windows"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "problemMatcher": []
+    },
+    {
+      "label": "Bia: compilar",
+      "type": "process",
+      "command": "${workspaceFolder}/.tools/cmake/bin/cmake.exe",
+      "args": [
+        "--build",
+        "--preset",
+        "debug"
+      ],
+      "options": {
+        "cwd": "${workspaceFolder}"
+      },
+      "dependsOn": "Bia: configurar",
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      },
+      "problemMatcher": [
+        "$msCompile"
+      ]
+    }
+  ]
+}
