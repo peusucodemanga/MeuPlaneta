@@ -1,7 +1,7 @@
 #pragma once
 #include <vector>
 #include <cmath>
-#include <glad/gl.h>
+#include <GLFW/glfw3.h>
 using namespace std;
 
 #define PI 3.14159265359f
@@ -10,9 +10,7 @@ class Esfera{
 public:
     vector<float> vertices;
     vector<float> normais;
-    vector<float> texCoords;
     vector<int> indices;
-    vector<int> lineIndices;
 
     // O construtor recebe o raio e a resolução (linhas horizontais/paralelos e linhas verticais/meridianos) 
     // (padrao com raio 1, 36 paralelos e 18 meridianos)
@@ -28,7 +26,7 @@ public:
         glNormalPointer(GL_FLOAT, 0, normais.data());
 
         // desenhando a esfera usando os índices gerados
-        glDrawElements(GL_TRIANGLES, indices.size(), GL_UNSIGNED_INT, indices.data());
+        glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(indices.size()), GL_UNSIGNED_INT, indices.data());
 
         glDisableClientState(GL_VERTEX_ARRAY);
         glDisableClientState(GL_NORMAL_ARRAY);
@@ -39,11 +37,10 @@ private:
         // Limpando a memória de arrays anteriores
         vector<float>().swap(vertices);
         vector<float>().swap(normais);
-        vector<float>().swap(texCoords);
+        indices.clear();
 
         float x, y, z, xy;
         float nx, ny, nz, lengthInv = 1.0f / raio;
-        float s, t;
 
         float passoParalelo = 2 * PI / paralelos;
         float passoMeridiano = PI / meridianos;
@@ -70,10 +67,6 @@ private:
                 normais.push_back(ny);
                 normais.push_back(nz);
 
-                s = (float)j / paralelos;
-                t = (float)i / meridianos;
-                texCoords.push_back(s);
-                texCoords.push_back(t);
             }
         }
 
@@ -94,12 +87,6 @@ private:
                     indices.push_back(k2 + 1);
                 }
 
-                lineIndices.push_back(k1);
-                lineIndices.push_back(k2);
-                if(i != 0){
-                    lineIndices.push_back(k1);
-                    lineIndices.push_back(k1 + 1);
-                }
             }
         }
     }

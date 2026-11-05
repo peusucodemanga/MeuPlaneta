@@ -2,40 +2,27 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Bia: configurar",
-      "type": "process",
-      "command": "C:/Users/USURIO~1/Desktop/Bia/.tools/cmake/bin/cmake.exe",
-      "args": [
-        "--preset",
-        "gcc",
-        "-S",
-        "C:/Users/USURIO~1/Desktop/Bia"
-      ],
-      "options": {
-        "cwd": "C:/Users/USURIO~1/Desktop/Bia"
-      },
-      "problemMatcher": []
-    },
-    {
       "label": "Bia: compilar",
       "type": "process",
-      "command": "C:/Users/USURIO~1/Desktop/Bia/.tools/cmake/bin/cmake.exe",
+      "command": "C:/msys64/ucrt64/bin/mingw32-make.exe",
       "args": [
-        "--build",
-        "--preset",
-        "debug"
+        "-j4"
       ],
       "options": {
-        "cwd": "C:/Users/USURIO~1/Desktop/Bia"
-      },
-      "dependsOn": "Bia: configurar",
-      "group": {
-        "kind": "build",
-        "isDefault": true
+        "cwd": "C:/Users/USURIO~1/Desktop/Bia",
+        "env": {
+          "PATH": "C:/msys64/ucrt64/bin;${env:PATH}",
+          "TEMP": "C:/Users/USURIO~1/Desktop/Bia",
+          "TMP": "C:/Users/USURIO~1/Desktop/Bia"
+        }
       },
       "problemMatcher": [
         "$gcc"
-      ]
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
     }
   ]
 }

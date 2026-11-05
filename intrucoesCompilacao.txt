@@ -1,0 +1,4 @@
+instrucoes de compilacao e execucao:
+
+g++ main.cpp -o simulador -lglfw -lGL -lGLU
+./simulador <raio> <posicao do sol ([E,D], [C,B], [F,T])>

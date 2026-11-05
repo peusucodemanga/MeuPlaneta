@@ -6,7 +6,9 @@
       "type": "cppdbg",
       "request": "launch",
       "program": "C:/Users/USURIO~1/Desktop/Bia/build/gcc/bia.exe",
-      "args": [],
+      "args": [
+        "E,C,F"
+      ],
       "cwd": "C:/Users/USURIO~1/Desktop/Bia",
       "preLaunchTask": "Bia: compilar",
       "externalConsole": false,
