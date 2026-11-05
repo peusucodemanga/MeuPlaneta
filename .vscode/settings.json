@@ -1,6 +1,9 @@
 {
-  "cmake.cmakePath": "${workspaceFolder}/.tools/cmake/bin/cmake.exe",
+  "cmake.cmakePath": "C:/Users/USURIO~1/Desktop/Bia/.tools/cmake/bin/cmake.exe",
   "cmake.useCMakePresets": "always",
   "cmake.configureOnOpen": true,
-  "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools"
+  "C_Cpp.default.configurationProvider": "ms-vscode.cmake-tools",
+  "C_Cpp.default.compilerPath": "C:/msys64/ucrt64/bin/g++.exe",
+  "C_Cpp.default.intelliSenseMode": "windows-gcc-x64",
+  "cmake.sourceDirectory": "C:/Users/USURIO~1/Desktop/Bia"
 }

@@ -3,13 +3,24 @@
   "configurations": [
     {
       "name": "Bia: abrir janela OpenGL",
-      "type": "cppvsdbg",
+      "type": "cppdbg",
       "request": "launch",
-      "program": "${workspaceFolder}/build/Debug/bia.exe",
+      "program": "C:/Users/USURIO~1/Desktop/Bia/build/gcc/bia.exe",
       "args": [],
-      "cwd": "${workspaceFolder}",
-      "console": "integratedTerminal",
-      "preLaunchTask": "Bia: compilar"
+      "cwd": "C:/Users/USURIO~1/Desktop/Bia",
+      "preLaunchTask": "Bia: compilar",
+      "externalConsole": false,
+      "MIMode": "gdb",
+      "miDebuggerPath": "C:/msys64/ucrt64/bin/gdb.exe",
+      "environment": [
+        {
+          "name": "PATH",
+          "value": "C:/msys64/ucrt64/bin;${env:PATH}"
+        }
+      ],
+      "sourceFileMap": {
+        "C:/Users/USURIO~1/Desktop/Bia": "${workspaceFolder}"
+      }
     }
   ]
 }

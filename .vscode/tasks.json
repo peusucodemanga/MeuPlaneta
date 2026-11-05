@@ -4,27 +4,29 @@
     {
       "label": "Bia: configurar",
       "type": "process",
-      "command": "${workspaceFolder}/.tools/cmake/bin/cmake.exe",
+      "command": "C:/Users/USURIO~1/Desktop/Bia/.tools/cmake/bin/cmake.exe",
       "args": [
         "--preset",
-        "windows"
+        "gcc",
+        "-S",
+        "C:/Users/USURIO~1/Desktop/Bia"
       ],
       "options": {
-        "cwd": "${workspaceFolder}"
+        "cwd": "C:/Users/USURIO~1/Desktop/Bia"
       },
       "problemMatcher": []
     },
     {
       "label": "Bia: compilar",
       "type": "process",
-      "command": "${workspaceFolder}/.tools/cmake/bin/cmake.exe",
+      "command": "C:/Users/USURIO~1/Desktop/Bia/.tools/cmake/bin/cmake.exe",
       "args": [
         "--build",
         "--preset",
         "debug"
       ],
       "options": {
-        "cwd": "${workspaceFolder}"
+        "cwd": "C:/Users/USURIO~1/Desktop/Bia"
       },
       "dependsOn": "Bia: configurar",
       "group": {
@@ -32,7 +34,7 @@
         "isDefault": true
       },
       "problemMatcher": [
-        "$msCompile"
+        "$gcc"
       ]
     }
   ]
