@@ -1,46 +1,11 @@
 #include <bits/stdc++.h>
 #define GLFW_INCLUDE_GLU
 #include <GLFW/glfw3.h>
-
 #include "Esfera.h"
+#include "keyManager.cpp"
+#include "camManager.cpp"
+
 using namespace std;
-
-
-// variavel para alternar os modos de exibicao.
-bool malha = false;
-
-// Função chamada automaticamente pelo GLFW quando uma tecla é pressionada
-void teclado(GLFWwindow* /*janela*/, int tecla, int /*scancode*/, int acao, int /*mods*/){
-    
-    // apertar R pra mudar o modo de visualizacao 
-    if(tecla == GLFW_KEY_R && acao == GLFW_PRESS){
-        // invertendo o estado
-        malha = 1 - malha;
-        
-        if(malha) glPolygonMode(GL_FRONT_AND_BACK, GL_LINE); // modo malha 
-        else glPolygonMode(GL_FRONT_AND_BACK, GL_FILL); // modo solido
-    }
-}
-
-void configurarCamera(int largura, int altura, float raio){
-    float escala = max(1.0f, raio / 0.25f);
-    glMatrixMode(GL_PROJECTION);
-    glLoadIdentity();
-    //(angulo de visao, proporcao da tela, near, far)
-    gluPerspective(60.0, double(largura) / altura, 0.1 * escala, 100.0 * escala);
-
-    glMatrixMode(GL_MODELVIEW);
-    glLoadIdentity();
-    
-    // eyeX, eyeY, eyeZ
-    // centerX, centerY, centerZ
-    // upX, upY, upZ
-    gluLookAt(
-    0.0, 2.0 * escala, 7.0 * escala,  // De frente, um pouco acima
-    0.0, 0.0, 0.0,  
-    0.0, 1.0, 0.0
-);
-}
 
 bool lerNumero(string texto, float& valor){
     if (texto.empty() || (!isdigit(static_cast<unsigned char>(texto[0])) &&
