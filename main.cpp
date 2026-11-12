@@ -1,3 +1,12 @@
+/*
+
+instrucoes de compilacao e execucao:
+
+g++ main.cpp -o simulador -lglfw -lGL -lGLU
+./simulador <raio> <posicao do sol ([E,D], [C,B], [F,T])>
+E = Esquerda, D = Direita, C = Cima, B = Baixo, F = Frente, T = Tras.
+
+*/
 #include <bits/stdc++.h>
 #define GLFW_INCLUDE_GLU
 #include <GLFW/glfw3.h>
@@ -160,8 +169,10 @@ int main(int argc, char *argv[]){
     const double escala = max(1.0, raio / 0.25);
     Camera cameraPrincipal(0.0, 2.0 * escala, 7.0 * escala);
     
-    //Instanciando camera mais proxima/camera que usaremos para a movimentacao do aviao
-    Camera cameraProxima(0.0, 7.0 * raio, 4.0 * raio);
+    //Instanciando camera mais proxima/camera que usaremos para a movimentacao do aviao. Inicialmente posicionada no primeiro vertice do planeta
+    // que eh o topo da esfera.
+    Camera cameraProxima(planeta.vertices[0],planeta.vertices[1],planeta.vertices[2], 0.0, raio, 1.0);
+    // Camera cameraProxima(0.0, 7.0 * raio, 4.0 * raio);
 
     const float velocidade = 2.0f;
     double tempoAnterior = glfwGetTime();
