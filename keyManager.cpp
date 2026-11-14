@@ -7,6 +7,9 @@ bool malha = false;
 bool setaEsquerdaPressionada = false;
 bool setaDireitaPressionada = false;
 bool cameraProximaBool = false;
+bool setaCimaPressionada = false;
+bool setaBaixoPressionada = false;
+bool voar = false;
 
 // Função chamada automaticamente pelo GLFW quando uma tecla é pressionada
 void teclado(GLFWwindow* /*janela*/, int tecla, int /*scancode*/, int acao, int /*mods*/){
@@ -27,6 +30,9 @@ void teclado(GLFWwindow* /*janela*/, int tecla, int /*scancode*/, int acao, int 
     if(tecla == GLFW_KEY_LEFT || tecla == GLFW_KEY_A) setaEsquerdaPressionada = pressionada;
     if(tecla == GLFW_KEY_RIGHT || tecla == GLFW_KEY_D) setaDireitaPressionada = pressionada;
 
+    if(tecla == GLFW_KEY_UP) setaCimaPressionada = pressionada;
+    if(tecla == GLFW_KEY_DOWN) setaBaixoPressionada = pressionada;
+    if(tecla == GLFW_KEY_C && pressionada && cameraProximaBool) voar = !voar;
     if(tecla == GLFW_KEY_F && pressionada) cameraProximaBool = !cameraProximaBool;
 
 }

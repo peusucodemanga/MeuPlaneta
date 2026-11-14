@@ -6,6 +6,10 @@ g++ main.cpp -o simulador -lglfw -lGL -lGLU
 ./simulador <raio> <posicao do sol ([E,D], [C,B], [F,T])>
 E = Esquerda, D = Direita, C = Cima, B = Baixo, F = Frente, T = Tras.
 
+A tecla F muda a visao!
+A tecla R alterna entre o modo de visualizacao solido e em malha!
+A tecla C alterna entre decolar e pousar na camera proxima.
+
 */
 #include <bits/stdc++.h>
 #define GLFW_INCLUDE_GLU
@@ -17,7 +21,7 @@ E = Esquerda, D = Direita, C = Cima, B = Baixo, F = Frente, T = Tras.
 using namespace std;
 
 bool lerNumero(string texto, float& valor){
-    if (texto.empty() || (!isdigit(static_cast<unsigned char>(texto[0])) &&
+    if(texto.empty() || (!isdigit(static_cast<unsigned char>(texto[0])) &&
         texto[0] != '.' && texto[0] != ',' && texto[0] != '-' && texto[0] != '+'))
         return false;
     replace(texto.begin(), texto.end(), ',', '.');
@@ -27,7 +31,7 @@ bool lerNumero(string texto, float& valor){
 }
 
 string lerPosicao(int argc, char* argv[], GLfloat* posicao, float& raio, float& distanciaGrid){
-    if (argc > 3)
+    if(argc > 3)
         throw runtime_error("Use: \'nomeDoExecutavel\' <raio> <E|D,C|B,F|T>");
 
     raio = 0.25f;
@@ -36,14 +40,14 @@ string lerPosicao(int argc, char* argv[], GLfloat* posicao, float& raio, float& 
 
     for (int i = 1; i < argc; i++){
         float valor = 0.0f;
-        if (!leuRaio && lerNumero(argv[i], valor)){
-            if (valor <= 0.0f)
+        if(!leuRaio && lerNumero(argv[i], valor)){
+            if(valor <= 0.0f)
                 throw runtime_error("O raio deve ser maior que zero.");
             raio = valor;
             leuRaio = true;
-        } else if (!leuCodigo){
+        } else if(!leuCodigo){
             codigo = argv[i];
-            if (codigo.size() < 5)
+            if(codigo.size() < 5)
                 throw runtime_error("Use: \'nomeDoExecutavel\' <raio> <E|D,C|B,F|T>");
             leuCodigo = true;
         } else {
@@ -130,6 +134,78 @@ void desenharGridSol(float d){
     glPopAttrib();
 }
 
+void movimentarCameraProxima(Camera& cameraProxima, float dt, float raio,
+    double altitudeChao, double altitudeVoo, double duracaoAnimacao,
+    double& progressoVoo, double deltaAlvo,
+    double& velocidadeCurva, double& velocidadeAngular,
+    double normalPos[3], double frenteVoo[3]){
+    const double passoAltura = (dt / duracaoAnimacao) * 0.35;
+
+    if(voar) progressoVoo = min(1.0, progressoVoo + passoAltura);
+    else progressoVoo = max(0.0, progressoVoo - passoAltura);
+
+    // Nos primeiros 30% (decolagem) ou ultimos 30% (pouso) o aviao corre na pista (t = 0);
+    // entre 30% e 100% ele sobe/desce suavemente enquanto avanca rapido para frente.
+    double t;
+    if(progressoVoo <= 0.3) t = 0.0;
+    else t = pow((progressoVoo - 0.3) / 0.7, 2.0) * (3.0 - 2.0 * ((progressoVoo - 0.3) / 0.7));
+    const double rOrbita = raio + altitudeChao + (altitudeVoo - altitudeChao) * t;
+
+    if(progressoVoo > 0.0){
+        // Curva para a esquerda/direita rotacionando o vetor de direcao do voo em torno da normal radial
+        double anguloCurva = 0.0;
+        if(setaEsquerdaPressionada) anguloCurva -= velocidadeCurva * t * dt;
+        if(setaDireitaPressionada)  anguloCurva += velocidadeCurva * t * dt;
+        if(setaBaixoPressionada){
+            if(velocidadeAngular > -2.0) velocidadeAngular = velocidadeAngular - (velocidadeAngular * 0.03);
+            if(velocidadeCurva > -2.0) velocidadeCurva = velocidadeCurva - (velocidadeCurva * 0.03);
+        }
+        if(setaCimaPressionada){
+            if(velocidadeAngular < 2.0) velocidadeAngular = velocidadeAngular + (velocidadeAngular * 0.03);
+            if(velocidadeCurva < 2.0) velocidadeCurva = velocidadeCurva + (velocidadeCurva * 0.03);
+        }
+
+        if(anguloCurva != 0.0){
+            // Vetor direita = frenteVoo x normalPos
+            const double direita[3] = {
+                frenteVoo[1] * normalPos[2] - frenteVoo[2] * normalPos[1],
+                frenteVoo[2] * normalPos[0] - frenteVoo[0] * normalPos[2],
+                frenteVoo[0] * normalPos[1] - frenteVoo[1] * normalPos[0]
+            };
+            const double cCurva = cos(anguloCurva);
+            const double sCurva = sin(anguloCurva);
+            for (int i = 0; i < 3; i++)
+                frenteVoo[i] = cCurva * frenteVoo[i] + sCurva * direita[i];
+        }
+
+        // Acelera na pista antes de subir na decolagem e continua avancando na pista apos tocar o chao no pouso
+        const double passo = (velocidadeAngular * progressoVoo * progressoVoo + 0.3 * sin(progressoVoo * PI)) * dt;
+        const double cPasso = cos(passo);
+        const double sPasso = sin(passo);
+        for (int i = 0; i < 3; i++){
+            const double novaNormal = cPasso * normalPos[i] + sPasso * frenteVoo[i];
+            const double novaFrente = -sPasso * normalPos[i] + cPasso * frenteVoo[i];
+            normalPos[i] = novaNormal;
+            frenteVoo[i] = novaFrente;
+        }
+
+        // Re-ortonormalizacao para evitar erro numerico acumulado
+        const double normaN = sqrt(normalPos[0] * normalPos[0] + normalPos[1] * normalPos[1] + normalPos[2] * normalPos[2]);
+        for (int i = 0; i < 3; i++) normalPos[i] /= normaN;
+
+        const double proj = frenteVoo[0] * normalPos[0] + frenteVoo[1] * normalPos[1] + frenteVoo[2] * normalPos[2];
+        for (int i = 0; i < 3; i++) frenteVoo[i] -= proj * normalPos[i];
+        const double normaF = sqrt(frenteVoo[0] * frenteVoo[0] + frenteVoo[1] * frenteVoo[1] + frenteVoo[2] * frenteVoo[2]);
+        for (int i = 0; i < 3; i++) frenteVoo[i] /= normaF;
+    }
+
+    cameraProxima.updateCamera(rOrbita * normalPos[0], rOrbita * normalPos[1], rOrbita * normalPos[2],
+        rOrbita * (cos(deltaAlvo + (voar ? -0.35 : 0.35) * t * (1.0 - t)) * normalPos[0] + sin(deltaAlvo) * frenteVoo[0]),
+        rOrbita * (cos(deltaAlvo + (voar ? -0.35 : 0.35) * t * (1.0 - t)) * normalPos[1] + sin(deltaAlvo) * frenteVoo[1]),
+        rOrbita * (cos(deltaAlvo + (voar ? -0.35 : 0.35) * t * (1.0 - t)) * normalPos[2] + sin(deltaAlvo) * frenteVoo[2]),
+        normalPos[0], normalPos[1], normalPos[2]);
+}
+
 int main(int argc, char *argv[]){
     GLfloat posicaoLuz[4];
     float raio = 0.25f;
@@ -139,7 +215,7 @@ int main(int argc, char *argv[]){
     //checando erro no argc argv
     try {
         codigo = lerPosicao(argc, argv, posicaoLuz, raio, distanciaGrid);
-    } catch (const exception& erro) {
+    } catch (const exception& erro){
         cerr << erro.what() << '\n';
         return 1;
     }
@@ -147,8 +223,8 @@ int main(int argc, char *argv[]){
     
 
     
-    int largura = 600, altura = 600;
-    string titulo = "Super MINI FLIGHT simulator :D - " + codigo;
+    int largura = 750, altura = 650;
+    string titulo = "Super MINI FLIGHT simulator :D - " + codigo + " (F - mudar a visao, C - decolar)";
     GLFWwindow* janela = glfwCreateWindow(largura, altura, titulo.c_str(), nullptr, nullptr);
     
     if(!janela){
@@ -167,12 +243,26 @@ int main(int argc, char *argv[]){
     Esfera sol(raio * 4.0f, 72, 36);
 
     const double escala = max(1.0, raio / 0.25);
-    Camera cameraPrincipal(0.0, 2.0 * escala, 7.0 * escala);
+    Camera cameraPrincipal(0.0, 2.0 * escala, 7.0 * escala,0,0,0,0,1,0);
     
-    //Instanciando camera mais proxima/camera que usaremos para a movimentacao do aviao. Inicialmente posicionada no primeiro vertice do planeta
-    // que eh o topo da esfera.
-    Camera cameraProxima(planeta.vertices[0],planeta.vertices[1],planeta.vertices[2], 0.0, raio, 1.0);
-    // Camera cameraProxima(0.0, 7.0 * raio, 4.0 * raio);
+    // Instanciando camera mais proxima sobre a superficie do planeta
+    const double altitudeChao = raio * 0.02;
+    const double altitudeVoo = raio * 0.35;
+    const double duracaoAnimacao = 0.6;
+    const double raioInicial = raio + altitudeChao;
+    double progressoVoo = 0.0;
+    const double deltaAlvo = 0.8;
+    double velocidadeCurva = 0.5, velocidadeAngular = 0.4;
+
+    // Vetor radial unitario (posicao na esfera / vetor up local) e tangente unitario (direcao do voo)
+    double normalPos[3] = {1.0, 0.0, 0.0};
+    double frenteVoo[3] = {0.0, 0.0, 1.0};
+    // camera do aviao :3
+    Camera cameraProxima(raioInicial * normalPos[0], raioInicial * normalPos[1], raioInicial * normalPos[2],
+        raioInicial * (cos(deltaAlvo) * normalPos[0] + sin(deltaAlvo) * frenteVoo[0]),
+        raioInicial * (cos(deltaAlvo) * normalPos[1] + sin(deltaAlvo) * frenteVoo[1]),
+        raioInicial * (cos(deltaAlvo) * normalPos[2] + sin(deltaAlvo) * frenteVoo[2]),
+        normalPos[0], normalPos[1], normalPos[2]);
 
     const float velocidade = 2.0f;
     double tempoAnterior = glfwGetTime();
@@ -180,30 +270,38 @@ int main(int argc, char *argv[]){
     while(!glfwWindowShouldClose(janela)){
 
         glfwGetFramebufferSize(janela, &largura, &altura);
-        if (largura <= 0 || altura <= 0) {
+        if(largura <= 0 || altura <= 0){
             glfwWaitEvents();
             tempoAnterior = glfwGetTime();
             continue;
         }
 
         const double agora = glfwGetTime();
-        const float dt = static_cast<float>(agora - tempoAnterior);
+        const float dt = float(agora - tempoAnterior);
         tempoAnterior = agora;
 
         //Fazendo a troca das cameras se voce aperta F
         Camera& cameraAtiva = cameraProximaBool ? cameraProxima : cameraPrincipal;
 
-        //testando como funciona movimentacao de camera
-        if (setaEsquerdaPressionada)
-            cameraAtiva.moverHorizontal(-velocidade * dt);
+        if(cameraProximaBool){
+            movimentarCameraProxima(cameraProxima, dt, raio,
+                altitudeChao, altitudeVoo, duracaoAnimacao,
+                progressoVoo, deltaAlvo,
+                velocidadeCurva, velocidadeAngular,
+                normalPos, frenteVoo);
+        } 
+        else{
+            if(setaEsquerdaPressionada)
+                cameraPrincipal.moverHorizontal(-velocidade * dt);
 
-        if (setaDireitaPressionada)
-            cameraAtiva.moverHorizontal(velocidade * dt);
+            if(setaDireitaPressionada)
+                cameraPrincipal.moverHorizontal(velocidade * dt);
+        }
 
         glViewport(0, 0, largura, altura);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         
-        const double planoProximo = cameraProximaBool ? 0.4 * raio : 0.1 * escala;
+        const double planoProximo = cameraProximaBool ? 0.01 * raio : 0.1 * escala;
         configurarCamera(largura, altura, cameraAtiva, planoProximo, 100.0 * escala);
         
         // A posicao e aplicada depois das transformacoes da camera.
