@@ -76,14 +76,14 @@ void configurarCamera(int largura, int altura, const Camera& camera, double plan
 }
 
 void configurarPontoDeLuz(GLfloat posicaoLuz[4]){
-    const GLfloat semAmbienteGlobal[] = {0.0f, 0.0f, 0.0f, 1.0f};
+    const GLfloat ambienteGlobal[] = {0.25f, 0.25f, 0.25f, 1.0f};
     const GLfloat ambiente[] = {0.2f, 0.2f, 0.2f, 1.0f};
     const GLfloat difusa[] = {1.4f, 1.4f, 1.4f, 1.4f};
     const GLfloat especular[] = {0.5f, 0.5f, 0.5f, 1.0f};
 
     glEnable(GL_LIGHTING);
     glEnable(GL_LIGHT0);
-    glLightModelfv(GL_LIGHT_MODEL_AMBIENT, semAmbienteGlobal);
+    glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ambienteGlobal);
     glLightModeli(GL_LIGHT_MODEL_LOCAL_VIEWER, GL_TRUE);
     glEnable(GL_COLOR_MATERIAL);
     glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
@@ -237,6 +237,8 @@ int main(int argc, char *argv[]){
 
     glfwSwapInterval(1);
     glEnable(GL_DEPTH_TEST);
+    glShadeModel(GL_SMOOTH);
+    glEnable(GL_NORMALIZE);
 
     // instanciando objetos e chamando funcoes :D
     Esfera planeta(raio, 36, 18);
