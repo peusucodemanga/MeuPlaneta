@@ -2,3 +2,8 @@ instrucoes de compilacao e execucao:
 
 g++ main.cpp -o simulador -lglfw -lGL -lGLU
 ./simulador <raio> <posicao do sol ([E,D], [C,B], [F,T])>
+E = Esquerda, D = Direita, C = Cima, B = Baixo, F = Frente, T = Tras.
+
+A tecla F muda a visao!
+A tecla R alterna entre o modo de visualizacao solido e em malha!
+A tecla C alterna entre decolar e pousar na camera proxima.

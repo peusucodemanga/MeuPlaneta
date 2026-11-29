@@ -77,7 +77,7 @@ void configurarCamera(int largura, int altura, const Camera& camera, double plan
 
 void configurarPontoDeLuz(GLfloat posicaoLuz[4]){
     const GLfloat ambienteGlobal[] = {0.25f, 0.25f, 0.25f, 1.0f};
-    const GLfloat ambiente[] = {0.2f, 0.2f, 0.2f, 1.0f};
+    const GLfloat ambiente[] = {0.15f, 0.15f, 0.15f, 1.0f};
     const GLfloat difusa[] = {1.4f, 1.4f, 1.4f, 1.4f};
     const GLfloat especular[] = {0.5f, 0.5f, 0.5f, 1.0f};
 
@@ -87,17 +87,10 @@ void configurarPontoDeLuz(GLfloat posicaoLuz[4]){
     glLightModeli(GL_LIGHT_MODEL_LOCAL_VIEWER, GL_TRUE);
     glEnable(GL_COLOR_MATERIAL);
     glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+    glLightfv(GL_LIGHT0, GL_POSITION, posicaoLuz);
     glLightfv(GL_LIGHT0, GL_AMBIENT, ambiente);
     glLightfv(GL_LIGHT0, GL_DIFFUSE, difusa);
     glLightfv(GL_LIGHT0, GL_SPECULAR, especular);
-    glDisable(GL_LIGHTING);
-    
-    glColor3f(1.0f, 1.0f, 0.0f);
-    glPointSize(8.0f);
-    glBegin(GL_POINTS);
-    glVertex3fv(posicaoLuz);
-    glEnd();
-    glEnable(GL_LIGHTING);
 }
 
 void desenharGridSol(float d){
@@ -122,7 +115,6 @@ void desenharGridSol(float d){
     glDepthMask(GL_FALSE);
     glLineWidth(1.0f);
     glColor4f(0.35f, 0.35f, 0.35f, 0.45f);
-
     
     //Fazendo as linhas em SI >:(
     glBegin(GL_LINES);
@@ -134,11 +126,11 @@ void desenharGridSol(float d){
     glPopAttrib();
 }
 
-void movimentarCameraProxima(Camera& cameraProxima, float dt, float raio,
+void movimentarCameraProxima(Camera& cameraProxima, const Esfera& planeta, float dt, float raio,
     double altitudeChao, double altitudeVoo, double duracaoAnimacao,
     double& progressoVoo, double deltaAlvo,
     double& velocidadeCurva, double& velocidadeAngular,
-    double normalPos[3], double frenteVoo[3]){
+    double normalPos[3], double frenteVoo[3], double& relevo){
     const double passoAltura = (dt / duracaoAnimacao) * 0.35;
 
     if(voar) progressoVoo = min(1.0, progressoVoo + passoAltura);
@@ -149,7 +141,6 @@ void movimentarCameraProxima(Camera& cameraProxima, float dt, float raio,
     double t;
     if(progressoVoo <= 0.3) t = 0.0;
     else t = pow((progressoVoo - 0.3) / 0.7, 2.0) * (3.0 - 2.0 * ((progressoVoo - 0.3) / 0.7));
-    const double rOrbita = raio + altitudeChao + (altitudeVoo - altitudeChao) * t;
 
     if(progressoVoo > 0.0){
         // Curva para a esquerda/direita rotacionando o vetor de direcao do voo em torno da normal radial
@@ -199,6 +190,21 @@ void movimentarCameraProxima(Camera& cameraProxima, float dt, float raio,
         for (int i = 0; i < 3; i++) frenteVoo[i] /= normaF;
     }
 
+    const double relevoAtual = planeta.alturaNoPonto(normalPos[0], normalPos[1], normalPos[2]);
+    // tem que olhar à frente pra ver se tem montanha e fazer uma subida mais suave
+    const double passoFrente = 0.08;
+    double fx = normalPos[0] + passoFrente * frenteVoo[0];
+    double fy = normalPos[1] + passoFrente * frenteVoo[1];
+    double fz = normalPos[2] + passoFrente * frenteVoo[2];
+    const double normF = sqrt(fx * fx + fy * fy + fz * fz);
+    const double relevoAFrente = planeta.alturaNoPonto(fx / normF, fy / normF, fz / normF);
+    const double relevoAlvo = max(relevoAtual, relevoAFrente);
+    // quanto menor o numero (ex: 3.0), mais macio; quanto maior (ex: 8.0), mais colado no relevo
+    const double fatorSuavizacao = 1.0 - exp(-6.0 * dt);
+    relevo += (relevoAlvo - relevo) * fatorSuavizacao;
+    relevo = max(relevo, relevoAtual); // pra garantir que ele nao vai entrar no chao
+    const double rOrbita = raio + relevo + altitudeChao + (altitudeVoo - altitudeChao) * t;
+
     cameraProxima.updateCamera(rOrbita * normalPos[0], rOrbita * normalPos[1], rOrbita * normalPos[2],
         rOrbita * (cos(deltaAlvo + (voar ? -0.35 : 0.35) * t * (1.0 - t)) * normalPos[0] + sin(deltaAlvo) * frenteVoo[0]),
         rOrbita * (cos(deltaAlvo + (voar ? -0.35 : 0.35) * t * (1.0 - t)) * normalPos[1] + sin(deltaAlvo) * frenteVoo[1]),
@@ -221,8 +227,6 @@ int main(int argc, char *argv[]){
     }
     if(!glfwInit()) return 1;
     
-
-    
     int largura = 750, altura = 650;
     string titulo = "Super MINI FLIGHT simulator :D - " + codigo + " (F - mudar a visao, C - decolar)";
     GLFWwindow* janela = glfwCreateWindow(largura, altura, titulo.c_str(), nullptr, nullptr);
@@ -237,21 +241,34 @@ int main(int argc, char *argv[]){
 
     glfwSwapInterval(1);
     glEnable(GL_DEPTH_TEST);
+    glEnable(GL_CULL_FACE);
     glShadeModel(GL_SMOOTH);
     glEnable(GL_NORMALIZE);
 
     // instanciando objetos e chamando funcoes :D
-    Esfera planeta(raio, 36, 18);
-    Esfera sol(raio * 4.0f, 72, 36);
+    
+    Esfera planeta, sol;
+    
+    GLuint texPlaneta = 0, texSol = 0;
+    try {
+        planeta = Esfera(raio, 180, 90, "texturas/planeta_heightmap.pgm", raio * 0.12f);
+        sol = Esfera(raio * 4.0f, 144, 72);
+        texPlaneta = criarTexturaOpenGL("texturas/terra_cor.ppm");
+        texSol     = criarTexturaOpenGL("texturas/sol_cor.ppm");
+    } catch (const exception& erro){
+        cerr << erro.what() << '\n';
+        glfwDestroyWindow(janela);
+        glfwTerminate();
+        return 1;
+    }
 
     const double escala = max(1.0, raio / 0.25);
-    Camera cameraPrincipal(0.0, 2.0 * escala, 7.0 * escala,0,0,0,0,1,0);
+    Camera cameraPrincipal(0.0, 2.0 * escala, 6.0 * escala,0,0,0,0,1,0);
     
     // Instanciando camera mais proxima sobre a superficie do planeta
-    const double altitudeChao = raio * 0.02;
+    const double altitudeChao = raio * 0.05;
     const double altitudeVoo = raio * 0.35;
     const double duracaoAnimacao = 0.6;
-    const double raioInicial = raio + altitudeChao;
     double progressoVoo = 0.0;
     const double deltaAlvo = 0.8;
     double velocidadeCurva = 0.5, velocidadeAngular = 0.4;
@@ -259,6 +276,11 @@ int main(int argc, char *argv[]){
     // Vetor radial unitario (posicao na esfera / vetor up local) e tangente unitario (direcao do voo)
     double normalPos[3] = {1.0, 0.0, 0.0};
     double frenteVoo[3] = {0.0, 0.0, 1.0};
+   
+    const double relevoInicial = planeta.alturaNoPonto(normalPos[0], normalPos[1], normalPos[2]);
+    double relevoSuave = relevoInicial;
+    const double raioInicial = raio + relevoInicial + altitudeChao;
+
     // camera do aviao :3
     Camera cameraProxima(raioInicial * normalPos[0], raioInicial * normalPos[1], raioInicial * normalPos[2],
         raioInicial * (cos(deltaAlvo) * normalPos[0] + sin(deltaAlvo) * frenteVoo[0]),
@@ -286,11 +308,11 @@ int main(int argc, char *argv[]){
         Camera& cameraAtiva = cameraProximaBool ? cameraProxima : cameraPrincipal;
 
         if(cameraProximaBool){
-            movimentarCameraProxima(cameraProxima, dt, raio,
+            movimentarCameraProxima(cameraProxima, planeta, dt, raio,
                 altitudeChao, altitudeVoo, duracaoAnimacao,
                 progressoVoo, deltaAlvo,
                 velocidadeCurva, velocidadeAngular,
-                normalPos, frenteVoo);
+                normalPos, frenteVoo, relevoSuave);
         } 
         else{
             if(setaEsquerdaPressionada)
@@ -303,38 +325,44 @@ int main(int argc, char *argv[]){
         glViewport(0, 0, largura, altura);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         
-        const double planoProximo = cameraProximaBool ? 0.01 * raio : 0.1 * escala;
+        const double planoProximo = cameraProximaBool ? 0.002 * raio : 0.1 * escala;
         configurarCamera(largura, altura, cameraAtiva, planoProximo, 100.0 * escala);
-        
-        // A posicao e aplicada depois das transformacoes da camera.
-        glLightfv(GL_LIGHT0, GL_POSITION, posicaoLuz);
-        
+                
         //Colocando a luz >:DDD
         configurarPontoDeLuz(posicaoLuz);
-        
+
         // resenha esferica
+        const GLfloat semEmissao[]     = {0.0f, 0.0f, 0.0f, 1.0f};
         const GLfloat especularTerra[] = {0.35f, 0.35f, 0.35f, 1.0f};
+
+        glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, semEmissao);
         glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, especularTerra);
         glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, 32.0f);
-        glColor3f(0.1f, 0.45f, 0.9f);
-        planeta.desenhar();
+        glColor3f(1.0f, 1.0f, 1.0f);
+        planeta.desenhar(texPlaneta);
         desenharGridSol(distanciaGrid);
 
         // setando as coisas pro sol.
         glPushMatrix();
         // movendo o sol pra longe
         glTranslatef(posicaoLuz[0], posicaoLuz[1], posicaoLuz[2]);
+        
+        glRotatef(-90.0f, 1.0f, 0.0f, 0.0f); // girando pra o polo ficar pra cima
 
-        glDisable(GL_LIGHTING);
-        glColor3f(1.0f, 1.0f, 0.0f);
-        sol.desenhar();
-        glEnable(GL_LIGHTING);
+        const GLfloat emissaoSol[] = {1.0f, 1.0f, 1.0f, 1.0f};
+        glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, emissaoSol);
+        glColor3f(1.0f, 1.0f, 1.0f);
+        sol.desenhar(texSol);
+        glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, semEmissao); // restaura emissao
 
         glPopMatrix();
 
         glfwSwapBuffers(janela);
         glfwPollEvents();
     }
+    
+    glDeleteTextures(1, &texPlaneta);
+    glDeleteTextures(1, &texSol);
 
     glfwDestroyWindow(janela);
     glfwTerminate();

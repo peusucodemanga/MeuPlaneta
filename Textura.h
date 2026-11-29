@@ -5,18 +5,17 @@
 
 using namespace std;
 
-typedef struct{
+struct Imagem{
     int largura = 0;
     int altura = 0;
     vector<unsigned char> pixels;
-}Imagem;
+};
 
 // le o proximo valor do cabecalho pulando as # 
 bool lerProximo(ifstream& arq, string& str){
     while(arq >> str){
         if(str[0] == '#'){
-            string s2;
-            getline(arq, s2);
+            getline(arq, str);
             continue;
         }
         return true;
