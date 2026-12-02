@@ -244,17 +244,42 @@ int main(int argc, char *argv[]){
     glEnable(GL_CULL_FACE);
     glShadeModel(GL_SMOOTH);
     glEnable(GL_NORMALIZE);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 
     // instanciando objetos e chamando funcoes :D
     
-    Esfera planeta, sol;
+    Esfera planeta, sol, lua;
+    array<Esfera, 7> outrosPlanetas;
+    const float tamanhosPlanetas[7] = {0.42f, 0.88f, 0.53f, 2.20f, 1.85f, 1.25f, 1.20f};
+    const GLfloat posicoesPlanetas[7][2] = {
+        {-4.6f,  2.2f}, // Mercurio
+        {-4.0f, -1.0f}, // Venus
+        {-0.9f,  3.2f}, // Marte
+        { 0.8f, -3.4f}, // Jupiter
+        { 4.6f,  2.3f}, // Saturno
+        {-2.2f, -3.4f}, // Urano
+        { 4.5f, -1.4f}  // Netuno
+    };
+    const char* caminhosTexturasPlanetas[7] = {
+        "texturas/mercurio_cor.ppm", "texturas/venus_cor.ppm",
+        "texturas/marte_cor.ppm", "texturas/jupiter_cor.ppm",
+        "texturas/saturno_cor.ppm", "texturas/urano_cor.ppm",
+        "texturas/netuno_cor.ppm"
+    };
     
-    GLuint texPlaneta = 0, texSol = 0;
+    GLuint texPlaneta = 0, texSol = 0, texLua = 0;
+    array<GLuint, 7> texOutrosPlanetas{};
     try {
         planeta = Esfera(raio, 180, 90, "texturas/planeta_heightmap.pgm", raio * 0.12f);
         sol = Esfera(raio * 4.0f, 144, 72);
+        lua = Esfera(raio * 0.27f, 144, 72, "texturas/lua_relevo.pgm", raio * 0.006f);
+        for(size_t i = 0; i < outrosPlanetas.size(); i++){
+            outrosPlanetas[i] = Esfera(raio * tamanhosPlanetas[i], 64, 32);
+            texOutrosPlanetas[i] = criarTexturaOpenGL(caminhosTexturasPlanetas[i]);
+        }
         texPlaneta = criarTexturaOpenGL("texturas/terra_cor.ppm");
         texSol     = criarTexturaOpenGL("texturas/sol_cor.ppm");
+        texLua     = criarTexturaOpenGL("texturas/lua_cor.ppm");
     } catch (const exception& erro){
         cerr << erro.what() << '\n';
         glfwDestroyWindow(janela);
@@ -263,7 +288,15 @@ int main(int argc, char *argv[]){
     }
 
     const double escala = max(1.0, raio / 0.25);
-    Camera cameraPrincipal(0.0, 2.0 * escala, 6.0 * escala,0,0,0,0,1,0);
+    Camera cameraPrincipal(0.0, 3.0 * escala, 9.0 * escala,0,0,0,0,1,0);
+    const float distanciaSol = sqrtf(posicaoLuz[0] * posicaoLuz[0] +
+                                    posicaoLuz[1] * posicaoLuz[1] +
+                                    posicaoLuz[2] * posicaoLuz[2]);
+    const GLfloat posicaoLua[3] = {
+        -posicaoLuz[0] * (2.8f * raio / distanciaSol),
+        -posicaoLuz[1] * (2.8f * raio / distanciaSol),
+        -posicaoLuz[2] * (2.8f * raio / distanciaSol)
+    };
     
     // Instanciando camera mais proxima sobre a superficie do planeta
     const double altitudeChao = raio * 0.05;
@@ -342,6 +375,26 @@ int main(int argc, char *argv[]){
         planeta.desenhar(texPlaneta);
         desenharGridSol(distanciaGrid);
 
+        // lua indo pro lado oposto do Sol
+        glPushMatrix();
+        glTranslatef(posicaoLua[0], posicaoLua[1], posicaoLua[2]);
+        const GLfloat emissaoLua[] = {0.08f, 0.08f, 0.08f, 1.0f};
+        glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, emissaoLua);
+        glColor3f(1.0f, 1.0f, 1.0f);
+        lua.desenhar(texLua);
+        glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, semEmissao);
+        glPopMatrix();
+
+        // Os demais planetas ficam espalhados pela cena
+        for(size_t i = 0; i < outrosPlanetas.size(); i++){
+            glPushMatrix();
+            glTranslatef(posicoesPlanetas[i][0] * escala,
+                         posicoesPlanetas[i][1] * escala, 0.0f);
+            glColor3f(1.0f, 1.0f, 1.0f);
+            outrosPlanetas[i].desenhar(texOutrosPlanetas[i]);
+            glPopMatrix();
+        }
+
         // setando as coisas pro sol.
         glPushMatrix();
         // movendo o sol pra longe
@@ -363,6 +416,8 @@ int main(int argc, char *argv[]){
     
     glDeleteTextures(1, &texPlaneta);
     glDeleteTextures(1, &texSol);
+    glDeleteTextures(1, &texLua);
+    glDeleteTextures(static_cast<GLsizei>(texOutrosPlanetas.size()), texOutrosPlanetas.data());
 
     glfwDestroyWindow(janela);
     glfwTerminate();
